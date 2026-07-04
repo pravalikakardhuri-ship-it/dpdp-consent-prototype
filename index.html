@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Parent Connect — DPDP Consent Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#14213D;
+    --navy-deep:#0C1626;
+    --teal:#2EC4B6;
+    --teal-soft:#E4F7F5;
+    --coral:#FF5A5F;
+    --coral-soft:#FFEBEC;
+    --ink:#1B2A4A;
+    --muted:#7186A1;
+    --bg:#F3F6FA;
+    --card:#FFFFFF;
+    --line:#E4E9F1;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Inter',sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(46,196,182,0.08), transparent 40%),
+      radial-gradient(circle at 88% 92%, rgba(255,90,95,0.06), transparent 40%),
+      var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+  .stage{
+    display:flex;
+    gap:48px;
+    align-items:flex-start;
+    max-width:980px;
+    width:100%;
+  }
+
+  /* ---- Left rail: journey tracker (the "shield fills in" signature) ---- */
+  .rail{
+    width:230px;
+    flex-shrink:0;
+    padding-top:8px;
+  }
+  .rail-eyebrow{
+    font-size:11px;
+    letter-spacing:1.5px;
+    color:var(--teal);
+    font-weight:700;
+    margin-bottom:6px;
+  }
+  .rail-title{
+    font-family:'Fraunces',serif;
+    font-size:22px;
+    font-weight:600;
+    color:var(--navy);
+    margin:0 0 28px 0;
+    line-height:1.25;
+  }
+  .steps{list-style:none;margin:0;padding:0;position:relative;}
+  .steps::before{
+    content:"";
+    position:absolute;
+    left:13px; top:14px; bottom:14px;
+    width:2px;
+    background:var(--line);
+  }
+  .step{
+    position:relative;
+    padding:0 0 30px 40px;
+    font-size:13.5px;
+    color:var(--muted);
+    font-weight:500;
+    transition:color .3s ease;
+  }
+  .step:last-child{padding-bottom:0;}
+  .step .dot{
+    position:absolute; left:0; top:0;
+    width:28px; height:28px;
+    border-radius:50%;
+    background:#fff;
+    border:2px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    font-size:13px; font-weight:700; color:var(--muted);
+    transition:all .35s cubic-bezier(.4,0,.2,1);
+    z-index:1;
+  }
+  .step.done .dot{ background:var(--teal); border-color:var(--teal); color:#fff; }
+  .step.done .dot::after{ content:"✓"; }
+  .step.active{ color:var(--navy); }
+  .step.active .dot{ border-color:var(--navy); color:var(--navy); box-shadow:0 0 0 4px rgba(20,33,61,0.08); }
+  .step.pending .dot::after{ content: attr(data-n); }
+  .step.done .num{display:none;}
+
+  .shield-badge{
+    margin-top:32px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px 18px;
+    display:flex;
+    gap:12px;
+    align-items:center;
+  }
+  .shield-badge svg{flex-shrink:0;}
+  .shield-badge .t{font-size:12.5px; font-weight:600; color:var(--navy); line-height:1.4;}
+  .shield-badge .s{font-size:11.5px; color:var(--muted); margin-top:2px;}
+
+  /* ---- Phone frame ---- */
+  .phone-wrap{flex-shrink:0;}
+  .phone{
+    width:340px;
+    height:680px;
+    background:var(--navy-deep);
+    border-radius:44px;
+    padding:14px;
+    box-shadow:0 30px 60px -20px rgba(12,22,38,0.35), 0 2px 8px rgba(12,22,38,0.15);
+    position:relative;
+  }
+  .notch{
+    position:absolute;
+    top:14px; left:50%; transform:translateX(-50%);
+    width:120px; height:22px;
+    background:var(--navy-deep);
+    border-radius:0 0 14px 14px;
+    z-index:5;
+  }
+  .screen{
+    background:var(--card);
+    width:100%; height:100%;
+    border-radius:32px;
+    overflow:hidden;
+    position:relative;
+    display:flex;
+    flex-direction:column;
+  }
+  .statusbar{
+    height:34px;
+    flex-shrink:0;
+  }
+  .content{
+    flex:1;
+    overflow-y:auto;
+    padding:8px 24px 24px 24px;
+    display:none;
+    flex-direction:column;
+  }
+  .content.active{display:flex; animation:fadein .35s ease;}
+  @keyframes fadein{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  .scr-eyebrow{font-size:11px; font-weight:700; letter-spacing:1px; color:var(--teal); margin:6px 0 4px 0;}
+  .scr-title{font-family:'Fraunces',serif; font-size:23px; font-weight:600; color:var(--navy); margin:0 0 8px 0; line-height:1.25;}
+  .scr-sub{font-size:13.5px; color:var(--muted); line-height:1.5; margin:0 0 20px 0;}
+
+  .field-label{font-size:12.5px; font-weight:600; color:var(--navy); margin-bottom:6px; display:block;}
+  .field{
+    width:100%; padding:13px 14px; border-radius:12px;
+    border:1.5px solid var(--line); font-size:14.5px; font-family:'Inter',sans-serif;
+    margin-bottom:16px; color:var(--ink); background:#FBFCFE;
+  }
+  .field:focus{outline:none; border-color:var(--teal);}
+  .dob-row{display:flex; gap:8px;}
+  .dob-row .field{text-align:center;}
+
+  .btn{
+    width:100%; padding:14px; border-radius:12px; border:none;
+    font-size:14.5px; font-weight:700; font-family:'Inter',sans-serif;
+    cursor:pointer; transition:transform .15s ease, opacity .15s ease;
+  }
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{background:var(--navy); color:#fff;}
+  .btn-primary:hover{opacity:.92;}
+  .btn-primary:disabled{background:#C7D0DE; cursor:not-allowed;}
+  .btn-ghost{background:transparent; color:var(--muted); font-weight:600; margin-top:10px;}
+  .spacer{flex:1;}
+
+  .banner{
+    background:var(--teal-soft);
+    border-radius:14px;
+    padding:14px 16px;
+    display:flex; gap:12px; align-items:flex-start;
+    margin-bottom:18px;
+  }
+  .banner.coral{background:var(--coral-soft);}
+  .banner svg{flex-shrink:0; margin-top:2px;}
+  .banner p{margin:0; font-size:12.5px; color:var(--ink); line-height:1.5;}
+  .banner b{color:var(--navy);}
+
+  .otp-row{display:flex; gap:8px; justify-content:space-between; margin-bottom:6px;}
+  .otp-box{
+    width:42px; height:52px; border-radius:10px; border:1.5px solid var(--line);
+    text-align:center; font-size:20px; font-weight:700; color:var(--navy);
+    background:#FBFCFE;
+  }
+  .otp-box.filled{border-color:var(--teal); background:var(--teal-soft);}
+  .resend{font-size:12px; color:var(--muted); margin:4px 0 20px 0;}
+  .resend b{color:var(--navy); font-weight:600; cursor:pointer;}
+
+  .toggle-card{
+    border:1.5px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:12px;
+    display:flex; justify-content:space-between; align-items:flex-start; gap:12px;
+  }
+  .toggle-card .tt{font-size:13.5px; font-weight:700; color:var(--navy); margin-bottom:3px;}
+  .toggle-card .td{font-size:11.5px; color:var(--muted); line-height:1.45;}
+  .toggle-card.locked{background:#FAFBFD;}
+  .switch{
+    width:42px; height:24px; border-radius:14px; background:var(--line);
+    position:relative; flex-shrink:0; cursor:pointer; transition:background .25s;
+  }
+  .switch.on{background:var(--teal);}
+  .switch.locked{background:var(--navy); opacity:.35; cursor:default;}
+  .switch .knob{
+    position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%;
+    background:#fff; transition:left .25s; box-shadow:0 1px 3px rgba(0,0,0,0.2);
+  }
+  .switch.on .knob{left:21px;}
+
+  .success-icon{
+    width:74px; height:74px; border-radius:50%; background:var(--teal-soft);
+    display:flex; align-items:center; justify-content:center; margin:16px auto 20px auto;
+  }
+  .summary-row{
+    display:flex; justify-content:space-between; padding:11px 0; border-bottom:1px solid var(--line);
+    font-size:12.5px;
+  }
+  .summary-row:last-child{border-bottom:none;}
+  .summary-row .k{color:var(--muted);}
+  .summary-row .v{color:var(--navy); font-weight:600;}
+
+  /* Home / final screen styling */
+  .yt-header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 20px 10px 20px; flex-shrink:0;
+  }
+  .yt-logo{display:flex; align-items:center; gap:6px; font-family:'Inter',sans-serif; font-weight:800; font-size:15px; color:var(--ink);}
+  .yt-logo .play{width:20px;height:15px;background:var(--coral);border-radius:4px;position:relative;}
+  .yt-logo .play::after{content:"";position:absolute;left:7px;top:3.5px;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent;}
+  .managed-pill{
+    display:flex; align-items:center; gap:5px;
+    background:var(--teal-soft); color:#0E8074; font-size:10.5px; font-weight:700;
+    padding:5px 10px; border-radius:20px;
+  }
+  .vidcard{border-radius:14px; overflow:hidden; margin-bottom:14px; border:1px solid var(--line);}
+  .vidthumb{height:96px; background:linear-gradient(135deg,#dfe9f3,#c9d6e3); display:flex; align-items:center; justify-content:center;}
+  .vidmeta{padding:10px 12px;}
+  .vidmeta .vt{font-size:12.5px; font-weight:600; color:var(--navy);}
+  .vidmeta .vs{font-size:11px; color:var(--muted); margin-top:2px;}
+  .no-ads-note{
+    display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted);
+    padding:10px 12px; background:#FAFBFD; border-radius:10px; margin-bottom:14px;
+  }
+
+  .nav-hint{
+    text-align:center; font-size:11.5px; color:var(--muted); margin-top:18px;
+  }
+  .nav-hint b{color:var(--navy);}
+</style>
+</head>
+<body>
+
+<div class="stage">
+
+  <!-- LEFT RAIL -->
+  <div class="rail">
+    <div class="rail-eyebrow">CLICKABLE PROTOTYPE</div>
+    <p class="rail-title">Parent Connect<br/>consent journey</p>
+    <ul class="steps" id="steps">
+      <li class="step active" data-step="0"><span class="dot" data-n="1">1</span>Age declared</li>
+      <li class="step pending" data-step="1"><span class="dot" data-n="2">2</span>Parent contact</li>
+      <li class="step pending" data-step="2"><span class="dot" data-n="3">3</span>Verify OTP</li>
+      <li class="step pending" data-step="3"><span class="dot" data-n="4">4</span>Choose consent</li>
+      <li class="step pending" data-step="4"><span class="dot" data-n="5">5</span>All set</li>
+    </ul>
+    <div class="shield-badge">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5v6c0 5 3.4 8.7 8 9.9 4.6-1.2 8-4.9 8-9.9V5l-8-3z" fill="#2EC4B6" opacity="0.15" stroke="#2EC4B6" stroke-width="1.6"/></svg>
+      <div>
+        <div class="t">Ads &amp; personalisation off by default</div>
+        <div class="s">Turned on only if a parent opts in.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHONE -->
+  <div class="phone-wrap">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="screen">
+
+        <!-- SCREEN 0: DOB -->
+        <div class="content active" id="scr-0">
+          <div class="scr-eyebrow">CREATE ACCOUNT</div>
+          <h1 class="scr-title">When were you born?</h1>
+          <p class="scr-sub">This helps us give you the right experience and keep everyone's account safe.</p>
+          <span class="field-label">Date of birth</span>
+          <div class="dob-row">
+            <input class="field" id="dd" placeholder="DD" maxlength="2" />
+            <input class="field" id="mm" placeholder="MM" maxlength="2" />
+            <input class="field" id="yyyy" placeholder="YYYY" maxlength="4" />
+          </div>
+          <div class="spacer"></div>
+          <button class="btn btn-primary" onclick="goTo(1)">Continue</button>
+          <div class="nav-hint">Try any year like <b>2015</b> to see the under-18 path</div>
+        </div>
+
+        <!-- SCREEN 1: Minor detected -> parent contact -->
+        <div class="content" id="scr-1">
+          <div class="scr-eyebrow">ONE QUICK STEP</div>
+          <h1 class="scr-title">Let's bring a parent in</h1>
+          <p class="scr-sub">Because you're under 18, Indian law requires a parent or guardian to verify and choose your privacy settings before your account activates.</p>
+          <div class="banner">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5v6c0 5 3.4 8.7 8 9.9 4.6-1.2 8-4.9 8-9.9V5l-8-3z" stroke="#0E8074" stroke-width="1.8"/></svg>
+            <p>Your account stays <b>paused</b> until a parent completes this — nothing is shared until then.</p>
+          </div>
+          <span class="field-label">Parent's mobile number</span>
+          <input class="field" id="parentPhone" placeholder="+91 98xxxxxxxx" value="+91 98450 12345" />
+          <div class="spacer"></div>
+          <button class="btn btn-primary" onclick="goTo(2)">Send verification code</button>
+        </div>
+
+        <!-- SCREEN 2: OTP -->
+        <div class="content" id="scr-2">
+          <div class="scr-eyebrow">VERIFY PARENT</div>
+          <h1 class="scr-title">Enter the code we sent</h1>
+          <p class="scr-sub">We texted a 4-digit code to <b style="color:var(--navy)">+91 98450 12345</b>. This confirms a real parent is approving the account.</p>
+          <div class="otp-row" id="otpRow">
+            <div class="otp-box" id="o0"></div>
+            <div class="otp-box" id="o1"></div>
+            <div class="otp-box" id="o2"></div>
+            <div class="otp-box" id="o3"></div>
+          </div>
+          <p class="resend">Didn't get it? <b onclick="fillOtp()">Tap to auto-fill (demo)</b></p>
+          <div class="spacer"></div>
+          <button class="btn btn-primary" id="verifyBtn" disabled onclick="goTo(3)">Verify &amp; continue</button>
+        </div>
+
+        <!-- SCREEN 3: Consent toggles -->
+        <div class="content" id="scr-3">
+          <div class="scr-eyebrow">PARENT CONSENT</div>
+          <h1 class="scr-title">Choose what's allowed</h1>
+          <p class="scr-sub">Set separately — you can change any of these later from Parent Controls.</p>
+
+          <div class="toggle-card locked">
+            <div>
+              <div class="tt">Essential functionality</div>
+              <div class="td">Needed to play videos and keep the account secure. Can't be turned off.</div>
+            </div>
+            <div class="switch on locked"><div class="knob"></div></div>
+          </div>
+
+          <div class="toggle-card">
+            <div>
+              <div class="tt">Personalised recommendations</div>
+              <div class="td">Uses watch activity to suggest videos. Off by default for children.</div>
+            </div>
+            <div class="switch" id="sw-personal" onclick="toggle(this)"><div class="knob"></div></div>
+          </div>
+
+          <div class="toggle-card">
+            <div>
+              <div class="tt">Ads</div>
+              <div class="td">Allow personalised ads based on activity. Off by default for children.</div>
+            </div>
+            <div class="switch" id="sw-ads" onclick="toggle(this)"><div class="knob"></div></div>
+          </div>
+
+          <div class="spacer"></div>
+          <button class="btn btn-primary" onclick="goTo(4)">Confirm consent</button>
+        </div>
+
+        <!-- SCREEN 4: Confirmation -->
+        <div class="content" id="scr-4">
+          <div class="success-icon">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#0E8074" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <h1 class="scr-title" style="text-align:center;">You're all set</h1>
+          <p class="scr-sub" style="text-align:center;">Consent recorded and the account is now active with these settings.</p>
+          <div class="summary-row"><span class="k">Parent verified</span><span class="v">+91 98450 12345</span></div>
+          <div class="summary-row"><span class="k">Personalised recommendations</span><span class="v" id="sum-personal">Off</span></div>
+          <div class="summary-row"><span class="k">Ads</span><span class="v" id="sum-ads">Off</span></div>
+          <div class="summary-row"><span class="k">Consent valid until</span><span class="v">Reviewed yearly</span></div>
+          <div class="spacer"></div>
+          <button class="btn btn-primary" onclick="goTo(5)">Go to the app</button>
+        </div>
+
+        <!-- SCREEN 5: Home (final happy path state) -->
+        <div class="content" id="scr-5" style="padding:0;">
+          <div class="yt-header">
+            <div class="yt-logo"><span class="play"></span>YouShare</div>
+            <div class="managed-pill">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5v6c0 5 3.4 8.7 8 9.9 4.6-1.2 8-4.9 8-9.9V5l-8-3z" fill="#0E8074"/></svg>
+              Managed
+            </div>
+          </div>
+          <div style="padding:4px 20px 20px 20px; overflow-y:auto;">
+            <div class="no-ads-note">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#7186A1" stroke-width="2" stroke-linecap="round"/></svg>
+              Ad-free · recommendations based on this profile only, not your activity
+            </div>
+            <div class="vidcard">
+              <div class="vidthumb"><svg width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff" opacity="0.7"/><path d="M10 8l6 4-6 4V8z" fill="var(--navy)"/></svg></div>
+              <div class="vidmeta"><div class="vt">Building a Volcano Model</div><div class="vs">Science Kids · 12 min</div></div>
+            </div>
+            <div class="vidcard">
+              <div class="vidthumb" style="background:linear-gradient(135deg,#ffe3d9,#ffd0c4);"><svg width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff" opacity="0.7"/><path d="M10 8l6 4-6 4V8z" fill="var(--navy)"/></svg></div>
+              <div class="vidmeta"><div class="vt">Learn Times Tables Fast</div><div class="vs">Mathletics · 8 min</div></div>
+            </div>
+            <div class="vidcard">
+              <div class="vidthumb" style="background:linear-gradient(135deg,#e6f7f5,#c9ece7);"><svg width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff" opacity="0.7"/><path d="M10 8l6 4-6 4V8z" fill="var(--navy)"/></svg></div>
+              <div class="vidmeta"><div class="vt">Football Skills for Beginners</div><div class="vs">SportsKid · 15 min</div></div>
+            </div>
+            <button class="btn btn-ghost" style="border:1.5px solid var(--line); border-radius:12px;" onclick="goTo(0);resetAll();">↺ Restart prototype</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let current = 0;
+const totalSteps = 5; // rail steps
+
+function updateRail(step){
+  document.querySelectorAll('.step').forEach(li=>{
+    const s = parseInt(li.dataset.step);
+    li.classList.remove('active','done','pending');
+    if(s < step) li.classList.add('done');
+    else if(s === step) li.classList.add('active');
+    else li.classList.add('pending');
+  });
+}
+
+function goTo(n){
+  document.querySelectorAll('.content').forEach(c=>c.classList.remove('active'));
+  document.getElementById('scr-'+n).classList.add('active');
+  current = n;
+  const railStep = Math.min(n,4);
+  updateRail(railStep);
+  if(n===5){ updateRail(5); }
+}
+
+function toggle(el){
+  el.classList.toggle('on');
+}
+
+function fillOtp(){
+  ['o0','o1','o2','o3'].forEach((id,i)=>{
+    const box = document.getElementById(id);
+    box.textContent = [4,8,1,9][i];
+    box.classList.add('filled');
+  });
+  document.getElementById('verifyBtn').disabled = false;
+}
+
+function resetAll(){
+  document.getElementById('dd').value='';
+  document.getElementById('mm').value='';
+  document.getElementById('yyyy').value='';
+  ['o0','o1','o2','o3'].forEach(id=>{
+    const box = document.getElementById(id);
+    box.textContent=''; box.classList.remove('filled');
+  });
+  document.getElementById('verifyBtn').disabled = true;
+  document.getElementById('sw-personal').classList.remove('on');
+  document.getElementById('sw-ads').classList.remove('on');
+}
+
+// update confirmation summary from toggle states when entering screen 4
+const observer = new MutationObserver(()=>{
+  if(document.getElementById('scr-4').classList.contains('active')){
+    document.getElementById('sum-personal').textContent = document.getElementById('sw-personal').classList.contains('on') ? 'On' : 'Off';
+    document.getElementById('sum-ads').textContent = document.getElementById('sw-ads').classList.contains('on') ? 'On' : 'Off';
+  }
+});
+observer.observe(document.getElementById('scr-4'), {attributes:true, attributeFilter:['class']});
+</script>
+
+</body>
+</html>
